@@ -8,13 +8,13 @@ JSON_FILE: dict[str, any] = None
 
 RQS = {
     "RQ1": "How to represent decision trajectories and formalize the reasoning of autonomous "
-            "agents with neuro-symbolic architectures and argumentation graphs?",
+    "agents with neuro-symbolic architectures and argumentation graphs?",
     "RQ2": "Verification, Audit & Logical Consistency: "
-            "How can hybrid constraints be combined to verify consistency and formally detect "
-            "hallucinations in an autonomous agent?",
+    "How can hybrid constraints be combined to verify consistency and formally detect "
+    "hallucinations in an autonomous agent?",
     "RQ3": "Dynamic Resolution & Self-Correction: "
-            "What neuro-symbolic mechanisms and safeguards allow an agent to correct its "
-            "trajectory following a formal inconsistency?",
+    "What neuro-symbolic mechanisms and safeguards allow an agent to correct its "
+    "trajectory following a formal inconsistency?",
 }
 
 SEED_FILTERS = [

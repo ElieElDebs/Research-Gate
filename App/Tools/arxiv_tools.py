@@ -20,6 +20,7 @@ from sklearn.feature_extraction.text import (
     HashingVectorizer,
     TfidfVectorizer,
 )
+
 from Configuration.config import get_config_file
 
 # ---------------------------------------------------------------- Type aliases
@@ -31,16 +32,22 @@ Embedder = Callable[
 
 # ---------------------------------------------------------------- Configuration
 
-CATEGORIES = get_config_file().get("filters",{}).get("arxiv_categories", ["cs.AI", "cs.CL"])
+CATEGORIES = (
+    get_config_file().get("filters", {}).get("arxiv_categories", ["cs.AI", "cs.CL"])
+)
 
 # Anti-drift core: list of groups. OR within a group, AND between groups.
-CORE_ANCHORS = get_config_file().get("filters",{}).get("core_anchors", [["agent", "agents"]])
+CORE_ANCHORS = (
+    get_config_file().get("filters", {}).get("core_anchors", [["agent", "agents"]])
+)
 
 # Initial thresholds, NOT calibrated. The two backends use different similarity scales.
-DEFAULT_THRESHOLDS = get_config_file().get("filters",{}).get("embeding_thresholds", {})
+DEFAULT_THRESHOLDS = get_config_file().get("filters", {}).get("embeding_thresholds", {})
 
 # Any n-gram containing one of these words is discarded
-BLOCKLIST = get_config_file().get("filters",{}).get("blocklist", "papers papers work").split()
+BLOCKLIST = (
+    get_config_file().get("filters", {}).get("blocklist", "papers papers work").split()
+)
 
 # ---------------------------------------------------------------- Text utilities
 
