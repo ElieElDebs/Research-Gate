@@ -1,0 +1,40 @@
+{
+    "filters" : {
+        "arxiv_categories" : [
+            "cs.AI", 
+            "cs.CL", 
+            "cs.LG", 
+            "cs.LO", 
+            "cs.MA"
+        ],
+        "core_anchors" : [
+            [
+                "agent",
+                "agents",
+                "agentic",
+                "language model",
+                "language models",
+                "LLM",
+                "LLMs",
+                "neurosymbolic",
+                "neuro-symbolic",
+                "neurosymbolics",
+                "neuro-symbolic",
+                "formal"
+            ]
+        ],
+        "embeding_thresholds" : {
+                "sbert": {
+                    "candidat": 0.40, 
+                    "potentiel": 0.30, 
+                    "term": 0.25
+                },
+                "hashing": {
+                    "candidat": 0.15, 
+                    "potentiel": 0.07, 
+                    "term": 0.05
+                }
+        },
+        "blocklist" : "paper papers work works study studies article survey review approach approaches method methods methodology technique techniques framework frameworks result results experiment experiments experimental evaluation evaluate performance baseline baselines benchmark benchmarks dataset datasets data task tasks problem problems challenge challenges novel new existing recent previous current state-of-the-art sota propose proposed proposes present presents introduce introduces show shows demonstrate demonstrates achieve achieves improve improves improved improvement significantly significant effective effectiveness efficient efficiency various different multiple several general specific based using use used uses model models approach large high low better best key important potential future research researchers application applications code available github finally furthermore moreover extensive comprehensive ability capabilities"
+    }
+}

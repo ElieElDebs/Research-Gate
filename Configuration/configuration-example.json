@@ -1,0 +1,30 @@
+{
+    "filters" : {
+        "arxiv_categories" : [
+            "cs.AI"
+
+        ],
+        "core_anchors" : [
+            [
+                "agent",
+                "agents",
+                "agentic",
+                "neuro-symbolic",
+                "formal"
+            ]
+        ],
+        "embeding_thresholds" : {
+                "sbert": {
+                    "candidat": 0.40, 
+                    "potentiel": 0.30, 
+                    "term": 0.25
+                },
+                "hashing": {
+                    "candidat": 0.15, 
+                    "potentiel": 0.07, 
+                    "term": 0.05
+                }
+        },
+        "blocklist" : "paper ability capabilities"
+    }
+}
