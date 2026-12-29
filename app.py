@@ -34,9 +34,10 @@ MAX_PER_FILTER: int = _env_int("MAX_ARTICLE_PER_FILTER", 30)
 WITH_CITATION: bool = bool(_env_int("WITH_CITATION_STEPS", 1))
 DRY_RUN: bool = bool(_env_int("DRY_RUN_ACTIVATED", 0))
 TOP_FILTER_TERM: int = _env_int("TOP_FILTER_TERMS", 5)
+# Total number of searches (first one included) while no new article is found
+MAX_RETRIES: int = max(1, _env_int("MAX_RETRIES", 3))
 OUT_DIR: str = os.getenv("OUT_DIR") or "./Data/Output"
 
-print(f"type of N_ITER : {type(N_ITERS)}")
 
 workflow: ArxivWorkflow = ArxivWorkflow(
     n_iters=N_ITERS if N_ITERS else 2,
@@ -46,6 +47,7 @@ workflow: ArxivWorkflow = ArxivWorkflow(
     timeout=None,
     top_k_terms=TOP_FILTER_TERM if TOP_FILTER_TERM else 5,
     out_dir=OUT_DIR,
+    max_retries=MAX_RETRIES,
 )
 
 

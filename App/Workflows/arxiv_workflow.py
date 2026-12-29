@@ -64,6 +64,7 @@ class ArxivWorkflow(Workflow):
         with_citations=True,
         out_dir="outputs/llamaindex_workflow",
         dry_run=False,
+        max_retries=3,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -74,8 +75,10 @@ class ArxivWorkflow(Workflow):
         self.top_k_terms = top_k_terms
         self.n_audit = n_audit
         self.with_citations = with_citations
-        self.out_dir = Path(out_dir)
+        # Fake articles must never be merged into the real all.csv
+        self.out_dir = Path(out_dir) / "dry_run" if dry_run else Path(out_dir)
         self.dry_run = dry_run
+        self.max_retries = max_retries  # total number of searches, first one included
 
         self.embed, self.backend = tools.make_embedder(use_sbert=not dry_run)
         self.thresholds = {
@@ -87,11 +90,26 @@ class ArxivWorkflow(Workflow):
     @step
     def start(self, ev: StartEvent) -> SearchArxivEvent:
         print(f"Backend : {self.backend} | seuils : {self.thresholds}")
+        known = [] if self.dry_run else tools.load_records(self.out_dir / "all.csv")
+        if known:
+            print(f"{len(known)} articles déjà connus dans {self.out_dir / 'all.csv'}")
+            if any(f"sim_{name.lower()}" not in known[0] for name in ev.rqs):
+                print("Les RQs ont changé : nouveau scoring des articles connus")
+                known = tools.score_abstracts_against_rqs(
+                    known,
+                    ev.rqs,
+                    self.embed,
+                    self.thresholds["candidat"],
+                    self.thresholds["potentiel"],
+                )
         state = {
             "rqs": ev.rqs,
             "filters": list(ev.seed_filters),
             "known_filters": list(ev.seed_filters),
-            "all_articles": [],
+            "known_articles": known,  # previous runs
+            "all_articles": [],  # current run
+            "attempt": 1,
+            "offset": 0,
             "history": [],
         }
         return SearchArxivEvent(current_iteration=1, state=state)
@@ -101,28 +119,60 @@ class ArxivWorkflow(Workflow):
     def search_arxiv(self, ev: SearchArxivEvent) -> DeduplicateArticlesEvent:
         it, filters = ev.current_iteration, ev.state["filters"]
         print(f"\n=== Itération {it}/{self.n_iters} | {len(filters)} filtres ===")
+        failed = []
         if self.dry_run:
             raw = tools.FIXTURES[it - 1 :: self.n_iters]
         else:
-            raw = tools.fetch_arxiv_abstracts(
-                filters, self.anchors, self.max_per_filter
+            raw, failed = tools.fetch_arxiv_abstracts(
+                filters,
+                self.anchors,
+                self.max_per_filter,
+                offset=ev.state["offset"],
             )
         return DeduplicateArticlesEvent(
-            current_iteration=it, state=ev.state | {"raw": raw}
+            current_iteration=it,
+            state=ev.state | {"raw": raw, "failed_filters": failed},
         )
 
-    # 3. Remove the duplicates, including the articles of the previous iterations
+    # 3. Remove the duplicates, including the articles of the previous iterations and
+    #    runs. If nothing is new, search deeper, up to `max_retries` searches in total.
     @step
-    def deduplicate_articles(self, ev: DeduplicateArticlesEvent) -> ScoreArticlesEvent:
-        seen = ev.state["all_articles"]
+    def deduplicate_articles(
+        self, ev: DeduplicateArticlesEvent
+    ) -> ScoreArticlesEvent | SearchArxivEvent | StopEvent:
+        seen = ev.state["known_articles"] + ev.state["all_articles"]
         articles = tools.deduplicate(
             ev.state["raw"],
             {r["arxiv_id"] for r in seen},
             {tools.normalize(r["title"]) for r in seen},
         )
+        if ev.state["known_articles"] and not ev.state["all_articles"] and not articles:
+            return self._retry_or_stop(ev)
         return ScoreArticlesEvent(
             current_iteration=ev.current_iteration,
             state=ev.state | {"articles": articles},
+        )
+
+    def _retry_or_stop(
+        self, ev: DeduplicateArticlesEvent
+    ) -> SearchArxivEvent | StopEvent:
+        """Searches the next arXiv results, or stops once the attempts are used up."""
+        attempt, failed = ev.state["attempt"], ev.state["failed_filters"]
+        print(f"Essai {attempt}/{self.max_retries} : aucun nouvel article")
+        if failed:
+            print(f"  [ATTENTION] {len(failed)} filtres en erreur sur arXiv")
+        if attempt >= self.max_retries:
+            print("Arrêt : nombre maximal d'essais atteint, fichiers inchangés")
+            return StopEvent(
+                result={"articles": ev.state["known_articles"], "history": []}
+            )
+        # If every query failed, these results were never read: do not skip them
+        all_failed = len(failed) == len(ev.state["filters"])
+        step_size = 0 if all_failed else self.max_per_filter
+        return SearchArxivEvent(
+            current_iteration=ev.current_iteration,
+            state=ev.state
+            | {"attempt": attempt + 1, "offset": ev.state["offset"] + step_size},
         )
 
     # 4. Score the abstracts against the RQs
@@ -147,7 +197,9 @@ class ArxivWorkflow(Workflow):
         self, ev: ExtractCandidateTermEvent
     ) -> ScoringCitationEvent:
         new_terms = tools.extract_candidate_terms(
-            ev.state["all_articles"] + ev.state["articles"],
+            ev.state["known_articles"]
+            + ev.state["all_articles"]
+            + ev.state["articles"],
             ev.state["rqs"],
             self.embed,
             ev.state["known_filters"],
@@ -212,15 +264,16 @@ class ArxivWorkflow(Workflow):
 
         state = state | {
             "filters": new_filters,
+            "offset": 0,  # new filters: start from their first results
             "known_filters": state["known_filters"] + new_filters,
         }
         return SearchArxivEvent(current_iteration=it + 1, state=state)
 
-    # 8. Save everything
+    # 8. Save everything, after the articles of the previous runs
     @step
     def save(self, ev: SaveEvent) -> StopEvent:
         articles, history, rqs = (
-            ev.state["all_articles"],
+            ev.state["known_articles"] + ev.state["all_articles"],
             ev.state["history"],
             ev.state["rqs"],
         )

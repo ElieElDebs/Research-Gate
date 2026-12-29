@@ -151,7 +151,8 @@ def fetch_arxiv_abstracts(
     max_per_filter: int = 20,
     page_size: int = 50,
     date_from: str = "202001010000",
-) -> list[Record]:
+    offset: int = 0,
+) -> tuple[list[Record], list[str]]:
     """Fetches arXiv articles for each filter term.
 
     One query is sent per filter, to keep track of which term returned which article.
@@ -163,25 +164,27 @@ def fetch_arxiv_abstracts(
         max_per_filter: Maximum number of articles fetched per filter.
         page_size: Number of results requested per API page.
         date_from: Earliest submission date, in YYYYMMDDHHMM format.
+        offset: Number of leading results to skip for each filter.
 
     Returns:
-        One record per result, with the keys `query`, `arxiv_id`, `title`, `abstract`,
-        `published`, `url` and `pdf_url`. An article returned by several filters
-        appears several times.
+        A tuple `(records, failed_filters)`. There is one record per result, with the
+        keys `query`, `arxiv_id`, `title`, `abstract`, `published`, `url` and
+        `pdf_url`. An article returned by several filters appears several times.
+        `failed_filters` lists the filters whose query raised an error.
     """
     import arxiv  # local import: the dry_run works without the library
 
     client = arxiv.Client(page_size=page_size, delay_seconds=3, num_retries=5)
-    records = []
+    records, failed = [], []
     for term in filters:
         search = arxiv.Search(
             query=build_query(term, anchors, date_from=date_from),
-            max_results=max_per_filter,
+            max_results=offset + max_per_filter,  # the library counts the offset in
             sort_by=arxiv.SortCriterion.Relevance,
         )
         n_before = len(records)
         try:
-            for r in client.results(search):
+            for r in client.results(search, offset=offset):
                 arxiv_id = re.sub(r"v\d+$", "", r.get_short_id())
                 records.append(
                     {
@@ -195,9 +198,10 @@ def fetch_arxiv_abstracts(
                     }
                 )
         except Exception as e:  # a failed query must not stop the loop
+            failed.append(term)
             print(f"  [ERREUR] '{term}' : {e}")
         print(f"  {len(records) - n_before:3d} articles | {term}")
-    return records
+    return records, failed
 
 
 def deduplicate(
@@ -681,6 +685,43 @@ def save_records(
         writer.writerows(
             {**r, "matched_rqs": ";".join(r["matched_rqs"])} for r in records
         )
+
+
+def load_records(path: str | Path) -> list[Record]:
+    """Reads back the articles of a CSV file written by `save_records`.
+
+    Args:
+        path: Path of the CSV file.
+
+    Returns:
+        The records with their original types (empty cells become None), or an empty
+        list if the file does not exist.
+
+    Raises:
+        ValueError: If the file exists but lacks required columns, for example after
+            being saved with another delimiter.
+    """
+    path = Path(path)
+    if not path.exists():
+        return []
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        required = {"arxiv_id", "title", "abstract", "max_sim", "matched_rqs", "bucket"}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise ValueError(f"{path} : colonnes manquantes {sorted(missing)}")
+        records = [{k: v or None for k, v in row.items()} for row in reader]
+    for r in records:
+        r["abstract"] = r["abstract"] or ""
+        r["matched_rqs"] = r["matched_rqs"].split(";") if r["matched_rqs"] else []
+        for key, value in r.items():
+            if value is None:
+                continue
+            if key in ("iteration", "cited_by_count"):
+                r[key] = int(value)
+            elif key == "max_sim" or key.startswith("sim_"):
+                r[key] = float(value)
+    return records
 
 
 def save_selected(

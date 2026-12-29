@@ -23,6 +23,8 @@ The bundled RQs cover neuro-symbolic autonomous agents: reasoning representation
 flowchart TD
     A[RQs + seed keywords] --> B[arXiv search]
     B --> C[Deduplication]
+    C -- nothing new, attempts left --> B
+    C -- nothing new, last attempt --> S[Stop, files unchanged]
     C --> D[Similarity scoring against the RQs]
     D --> E[New keyword extraction]
     E --> F[OpenAlex citations, optional]
@@ -38,6 +40,8 @@ Each article is compared to the RQs using cosine similarity between embeddings (
 | `candidat` (candidate)  | ≥ 0.40                            |
 | `potentiel` (potential) | from 0.30 to 0.40                 |
 | `rejete` (rejected)     | < 0.30                            |
+
+If `all.csv` exists in the output folder, its articles are skipped: they are neither scored nor sent to OpenAlex again. When a search returns nothing new, the next results of each keyword are searched, up to `MAX_RETRIES` searches in total. As soon as at least one new article is found, the run continues normally and the new articles are added to `all.csv`.
 
 Only `candidat` articles are used to extract new keywords and included in the final selection.
 
@@ -80,7 +84,7 @@ cp Configuration/configuration-example.json Configuration/configuration.json
 
 ### Environment variables (`.env`)
 
-All variables are optional. If one is missing or invalid, its default is used: `2` iterations, `30` articles per keyword, citations enabled, dry run disabled, `5` new keywords and `./Data/Output` as `OUT_DIR`.
+All variables are optional. If one is missing or invalid, its default is used: `2` iterations, `30` articles per keyword, citations enabled, dry run disabled, `5` new keywords, `3` search attempts and `./Data/Output` as `OUT_DIR`.
 
 Do not put spaces around `=`: `docker run --env-file` rejects them.
 
@@ -91,6 +95,7 @@ Do not put spaces around `=`: `docker run --env-file` rejects them.
 | `WITH_CITATION_STEPS`    | `1` to add OpenAlex data, `0` otherwise              | `1`     |
 | `DRY_RUN_ACTIVATED`      | `1` to test offline with fake articles, `0` otherwise | `0`     |
 | `TOP_FILTER_TERMS`       | Maximum number of new keywords per iteration         | `5`     |
+| `MAX_RETRIES`            | Maximum number of searches, first one included, while nothing new is found | `3` |
 | `OPENALEX_API_KEY`       | OpenAlex API key, optional                           |         |
 
 ### Search settings (`Configuration/configuration.json`)
@@ -123,11 +128,11 @@ When the run succeeds, the last line printed shows the number of selected articl
 Then set `DRY_RUN_ACTIVATED` back to `0` and run the same command to perform a real search.
 
 > [!WARNING]
-> Every run, including dry runs, overwrites files of the same name from the previous one. Copy any results you want to keep.
+> `all.csv`, `all.json` and `articles_selectionnes.csv` accumulate articles across runs. The `iter_<n>` files and `history.json` only describe the last run that found new articles: copy them if you want to keep them. To start from scratch, move or delete `all.csv`.
 
 ## Output
 
-Files are written to `outputs/llamaindex_workflow/`:
+Files are written to `OUT_DIR` (`./Data/Output` by default), or to its `dry_run` subfolder for dry runs:
 
 | File                          | Content                                                              |
 | ----------------------------- | -------------------------------------------------------------------- |
@@ -161,6 +166,7 @@ Files are written to `outputs/llamaindex_workflow/`:
 - **Uncalibrated thresholds**: the default values are a starting point. Use the `iter_<n>_audit` files to adjust them.
 - **Fallback backend**: if the embedding model cannot be loaded, the program falls back to lexical similarity (`hashing`), which is less precise and has its own thresholds. The active backend is printed at startup.
 - **Missing citations**: articles are matched to OpenAlex by title. An empty `cited_by_count` means that the article was not found or not queried, not that it has zero citations.
+- **Frozen citations**: articles already in `all.csv` keep the citation counts of the run that found them.
 - **Time range**: only articles submitted to arXiv since January 2020 are searched.
 
 ## Development
