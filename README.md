@@ -80,7 +80,9 @@ cp Configuration/configuration-example.json Configuration/configuration.json
 
 ### Environment variables (`.env`)
 
-The first five variables are **required**: the program exits with an error if any of them is empty.
+All variables are optional. If one is missing or invalid, its default is used: `2` iterations, `30` articles per keyword, citations enabled, dry run disabled, `5` new keywords and `./Data/Output` as `OUT_DIR`.
+
+Do not put spaces around `=`: `docker run --env-file` rejects them.
 
 | Variable                 | Description                                          | Example |
 | ------------------------ | ---------------------------------------------------- | ------- |
