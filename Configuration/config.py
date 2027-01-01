@@ -15,6 +15,8 @@ RQS = {
     "RQ3": "Dynamic Resolution & Self-Correction: "
     "What neuro-symbolic mechanisms and safeguards allow an agent to correct its "
     "trajectory following a formal inconsistency?",
+    "RQ4": "Collective Arbitration & State Selection:"
+    "How can multi-agent voting, social choice mechanisms, and neuro-symbolic arbitration select among formally consistent states while mitigating majority bias and confabulation?",
 }
 
 SEED_FILTERS = [
@@ -57,6 +59,27 @@ SEED_FILTERS = [
     "replanning",
     "belief revision",
     "inconsistency handling",
+    # RQ4 : arbitrage collectif, vote, extraction d'arguments, sélection d'états
+    "majority voting",
+    "self-consistency",
+    "social choice",
+    "preference aggregation",
+    "consensus protocols",
+    "multi-agent debate",
+    "sycophancy mitigation",
+    "argument extraction",
+    "claim extraction",
+    "premise-conclusion mining",
+    "stance detection",
+    "attack-support classification",
+    "abstract argumentation semantics",
+    "extension enumeration",
+    "SAT sampling",
+    "model counting",
+    "MaxSAT",
+    "possible worlds semantics",
+    "state-space selection",
+    "LLM-as-a-judge bias"
 ]
 
 

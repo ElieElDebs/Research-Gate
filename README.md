@@ -182,10 +182,37 @@ If both workflows are activated, they run one after the other: the second one th
 | `SKIP_EXISTING` | `0` to redo the articles already done | `1` |
 | `BUCKET_FILTER` | Bucket to process | `candidat` |
 | `QUERY_FILTER`, `ARXIV_ID_FILTER` | Only these keywords or IDs, separated by `;` | all |
-| `LLM_PROVIDER` | `gemini` or `azure` | `gemini` |
+| `LLM_PROVIDER` | `gemini`, `azure` or `ollama` | `gemini` |
 | `LLM_REQUESTS_PER_MINUTE`, `PAPER_CONCURRENCY` | LLM calls per minute, articles processed at the same time | `10`, `2` |
 
 To switch to Azure OpenAI, set `LLM_PROVIDER=azure` and the five `AZURE_OPENAI_*` variables. `AZURE_OPENAI_MODEL` is the name of the underlying model, `AZURE_OPENAI_DEPLOYMENT` the name you gave to the deployment.
+
+### Running locally with Ollama
+
+With `LLM_PROVIDER=ollama`, no API key and no Internet connection are needed for the LLM calls. The model runs on your GPU.
+
+1. Install [Ollama](https://ollama.com/download) and download a model: `ollama pull qwen2.5:7b-instruct`.
+2. Set these variables in `.env`:
+
+```bash
+LLM_PROVIDER=ollama
+LLM_REQUESTS_PER_MINUTE=60
+PAPER_CONCURRENCY=1
+# Optional, these are the defaults
+OLLAMA_MODEL=qwen2.5:7b-instruct
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_CONTEXT_WINDOW=32768
+```
+
+| Variable | Why |
+| -------- | --- |
+| `PAPER_CONCURRENCY=1` | One GPU serves one model: parallel articles only queue up, and can exhaust the 10 GB of an RTX 3080 |
+| `LLM_REQUESTS_PER_MINUTE=60` | `10` is a quota for cloud APIs; locally it only slows the run down |
+| `OLLAMA_CONTEXT_WINDOW` | Size of the context of each call. Ollama truncates a longer prompt and silently drops its start, the system prompt included. `32768` is enough for a context of 100 000 characters (about 18 000 tokens with `qwen2.5:7b-instruct`, measured) |
+
+The run stops at once if the server is not running or the model is not downloaded. While a run is active, check `ollama ps`: a `CPU` share in the `PROCESSOR` column means the model does not fully fit in VRAM, and the run will be very slow. With `qwen2.5:7b-instruct` and a 32768 context, the model uses about 9 GB of the RTX 3080's 10 GB and runs 100 % on the GPU. Models of 14 billion parameters or more will not fit alongside this context on 10 GB.
+
+If the server runs in Docker, `localhost` is the container itself: set `OLLAMA_BASE_URL=http://host.docker.internal:11434` and make Ollama listen on all interfaces (`OLLAMA_HOST=0.0.0.0`).
 
 | File in `OUT_DIR/exploratory/` | Content |
 | ------------------------------ | ------- |

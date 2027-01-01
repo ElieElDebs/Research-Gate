@@ -1,4 +1,4 @@
-"""LLM access: one structured call, for Gemini or Azure OpenAI."""
+"""LLM access: one structured call, for Gemini, Azure OpenAI or a local Ollama server."""
 
 import asyncio
 import json
@@ -22,6 +22,13 @@ log = logging.getLogger("exploratory.llm")
 T = TypeVar("T", bound=BaseModel)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_OLLAMA_MODEL = "qwen2.5:7b-instruct"
+DEFAULT_OLLAMA_URL = "http://localhost:11434"
+# Ollama silently truncates prompts longer than num_ctx, and drops the start (the system prompt)
+DEFAULT_OLLAMA_CONTEXT = 32768
+# Same budget as StructuredLLM's timeout: the Ollama client would otherwise give up after 30 s
+# while the model is still loading into VRAM
+CALL_TIMEOUT = 240
 
 
 class LLMError(PipelineError):
@@ -39,7 +46,7 @@ def _required(name: str) -> str:
 
 
 def make_llm(provider: str) -> tuple[Any, str]:
-    """Creates the LlamaIndex LLM of a provider ("gemini" or "azure") and its audit name.
+    """Creates the LlamaIndex LLM of a provider ("gemini", "azure" or "ollama") and its audit name.
 
     The provider packages are imported here, so only the one in use has to be installed.
     """
@@ -70,7 +77,32 @@ def make_llm(provider: str) -> tuple[Any, str]:
             **options,
         )
         return llm, f"azure/{deployment}/{model}"
-    raise LLMConfigError(f"LLM_PROVIDER inconnu : {provider!r} (gemini ou azure)")
+    if provider == "ollama":
+        from llama_index.llms.ollama import Ollama
+
+        model = os.getenv("OLLAMA_MODEL", "").strip() or DEFAULT_OLLAMA_MODEL
+        base_url = os.getenv("OLLAMA_BASE_URL", "").strip() or DEFAULT_OLLAMA_URL
+        try:
+            llm = Ollama(
+                model=model,
+                base_url=base_url,
+                context_window=int(
+                    os.getenv("OLLAMA_CONTEXT_WINDOW", "").strip()
+                    or DEFAULT_OLLAMA_CONTEXT
+                ),
+                request_timeout=CALL_TIMEOUT,
+                **options,
+            )
+            llm.client.show(model)  # local check: server reachable and model pulled
+        except Exception as e:
+            raise LLMConfigError(
+                f"Ollama ({base_url}, modèle {model}) : {safe_message(e)}. "
+                f"Lancer `ollama serve` puis `ollama pull {model}`."
+            ) from None
+        return llm, f"ollama/{model}"
+    raise LLMConfigError(
+        f"LLM_PROVIDER inconnu : {provider!r} (gemini, azure ou ollama)"
+    )
 
 
 class StructuredLLM:
@@ -84,7 +116,7 @@ class StructuredLLM:
         concurrency: int = 3,
         requests_per_minute: int = 10,
         attempts: int = 4,
-        timeout: float = 240,
+        timeout: float = CALL_TIMEOUT,
         backoff: float = 5,
     ):
         self.llm = llm
