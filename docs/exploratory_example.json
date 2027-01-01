@@ -1,0 +1,202 @@
+{
+  "paper_id": "title_f84b4e6b392b",
+  "title": "FICTITIOUS EXAMPLE - Verified plans for language agents",
+  "source_csv_row": {
+    "bucket": "candidat",
+    "query": "SMT solver",
+    "iteration": 1,
+    "published": "2025-01-01",
+    "cited_by_count": 3,
+    "max_sim": 0.52,
+    "rq_similarities": {
+      "RQ1": 0.31,
+      "RQ2": 0.52,
+      "RQ3": 0.28
+    },
+    "matched_rqs": [
+      "RQ1",
+      "RQ2"
+    ],
+    "openalex_id": null,
+    "url": null
+  },
+  "audit": {
+    "model": "gemini/gemini-3.8-flash",
+    "prompt_version": "2026-12-29.1",
+    "parser_version": "pymupdf-sections-1.0",
+    "status": "success",
+    "verbatim_match_rate": 1.0,
+    "pdf_sha256": "64755f9cf54c5632fbddeb3fd753552d867bbd5d3e089d48ad4b582831b4f2f3",
+    "pdf_source": "cache",
+    "started_at": "2026-12-29T23:02:28.330765Z",
+    "duration_s": 0.087,
+    "steps": [
+      {
+        "step": "download",
+        "duration_s": 0.001,
+        "retries": 0,
+        "cached": true
+      },
+      {
+        "step": "parse",
+        "duration_s": 0.057,
+        "retries": 0,
+        "cached": false
+      },
+      {
+        "step": "agent_profile",
+        "duration_s": 0.005,
+        "retries": 0,
+        "cached": false
+      },
+      {
+        "step": "agent_claims",
+        "duration_s": 0.01,
+        "retries": 0,
+        "cached": false
+      },
+      {
+        "step": "agent_discussion",
+        "duration_s": 0.014,
+        "retries": 0,
+        "cached": false
+      },
+      {
+        "step": "verify",
+        "duration_s": 0.004,
+        "retries": 0,
+        "cached": false
+      },
+      {
+        "step": "resolve_references",
+        "duration_s": 0.001,
+        "retries": 0,
+        "cached": false
+      }
+    ],
+    "warnings": [],
+    "errors": []
+  },
+  "tldr": "The paper adds an SMT-based verifier to a language agent planner so that inconsistent plans are rejected.",
+  "taxonomy": {
+    "formalism": "smt_sat",
+    "llm_role": [
+      "planner"
+    ],
+    "evaluation_maturity": "synthetic_toy",
+    "rq_alignment": [
+      "RQ2"
+    ],
+    "interest_score": 4
+  },
+  "claims": [
+    {
+      "statement": "The plans of the agent are checked by an SMT solver before execution.",
+      "verbatim": "Our verifier rejects inconsistent plans with an SMT solver",
+      "location": {
+        "section": "2 Method",
+        "page": 3,
+        "chunk_id": "s02c00",
+        "verified": true
+      },
+      "verification": {
+        "match_type": "exact_normalized",
+        "similarity_score": 100.0,
+        "matched_text": null,
+        "note": null
+      },
+      "type": "methodology",
+      "rq": "RQ2"
+    },
+    {
+      "statement": "Symbolic checks are said to improve reliability in practice.",
+      "verbatim": "Symbolic checks make agents more reliable in practice.",
+      "location": {
+        "section": "4 Conclusion",
+        "page": 5,
+        "chunk_id": "s04c00",
+        "verified": true
+      },
+      "verification": {
+        "match_type": "exact_normalized",
+        "similarity_score": 100.0,
+        "matched_text": null,
+        "note": null
+      },
+      "type": "advantage",
+      "rq": null
+    },
+    {
+      "statement": "A wrong specification defeats the verifier.",
+      "verbatim": "The approach fails when the specification itself is wrong",
+      "location": {
+        "section": "3 Limitations",
+        "page": 4,
+        "chunk_id": "s03c00",
+        "verified": true
+      },
+      "verification": {
+        "match_type": "exact_normalized",
+        "similarity_score": 100.0,
+        "matched_text": null,
+        "note": null
+      },
+      "type": "limitation",
+      "rq": "RQ2"
+    }
+  ],
+  "discussion_limits": {
+    "failure_modes": [
+      {
+        "statement": "Errors in the specification are not detected.",
+        "verbatim": "The approach fails when the specification itself is wrong",
+        "location": {
+          "section": "3 Limitations",
+          "page": 4,
+          "chunk_id": "s03c00",
+          "verified": true
+        },
+        "verification": {
+          "match_type": "exact_normalized",
+          "similarity_score": 100.0,
+          "matched_text": null,
+          "note": null
+        }
+      }
+    ],
+    "open_gaps": []
+  },
+  "key_foundational_refs": [
+    {
+      "marker": "[2]",
+      "raw": "B. Roe. A second study of planners. 2021.",
+      "title": null,
+      "arxiv_id": null,
+      "doi": null,
+      "resolved_by": "unresolved",
+      "role_in_paper": "Planner extended by the proposed verifier"
+    }
+  ],
+  "chunks_summary": {
+    "n_chunks": 5,
+    "n_pages": 6,
+    "n_references": 3,
+    "sections": [
+      "Abstract",
+      "1 Introduction",
+      "2 Method",
+      "3 Limitations",
+      "4 Conclusion",
+      "References"
+    ],
+    "section_kinds": [
+      "abstract",
+      "introduction",
+      "method",
+      "discussion",
+      "conclusion",
+      "references"
+    ],
+    "n_chars": 3086
+  }
+}

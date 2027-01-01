@@ -12,6 +12,8 @@
 #     research-gate
 #   (sous PowerShell, écrire la commande sur une ligne ou remplacer \ par `)
 #
+# Les workflows à lancer se choisissent dans .env (*_WORKFLOW_ACTIVATED).
+#
 # Les variables d'environnement sont injectées au lancement et configuration.json
 # est monté : rien n'est copié dans l'image, elle ne contient donc aucun secret.
 # Une variable absente prend la valeur par défaut définie dans app.py.

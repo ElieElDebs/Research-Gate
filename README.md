@@ -13,6 +13,7 @@ The bundled RQs cover neuro-symbolic autonomous agents: reasoning representation
 - [Configuration](#configuration)
 - [Usage](#usage)
 - [Output](#output)
+- [Workflow 2: structured extraction](#workflow-2-structured-extraction)
 - [Project structure](#project-structure)
 - [Known limitations](#known-limitations)
 - [Development](#development)
@@ -144,17 +145,76 @@ Files are written to `OUT_DIR` (`./Data/Output` by default), or to its `dry_run`
 
 `articles_selectionnes.csv` uses `;` as its delimiter; the other CSV files use `,`.
 
+## Workflow 2: structured extraction
+
+This workflow reads `all.csv`, downloads the PDF of each `candidat` article and writes all the results to a single validated JSON file.
+
+```mermaid
+flowchart TD
+    A[all.csv] --> B[Filters, skip articles already done]
+    B --> C[PDF download]
+    C --> D[Parsing, sections, chunks]
+    D --> P[Profile agent] & Q[Claims agent] & R[Discussion agent]
+    P & Q & R --> V[Quote verification]
+    V -- quotes not found, once --> X[Repair agent] --> V
+    V --> F[Reference resolution: OpenAlex, Crossref]
+    F --> J[results.json]
+    J --> K[summary column of all.csv]
+```
+
+Only the four agents use an LLM. It is launched by `python app.py`, like workflow 1. Set these variables in `.env`:
+
+```bash
+ARXIV_WORKFLOW_ACTIVATED=0
+EXPLORATORY_WORKFLOW_ACTIVATED=1
+GEMINI_API_KEY=your-key
+MAX_PAPERS=3
+```
+
+If both workflows are activated, they run one after the other: the second one then reads the updated `all.csv`.
+
+| Variable | Description | Default |
+| -------- | ----------- | ------- |
+| `ARXIV_WORKFLOW_ACTIVATED` | `1` to run workflow 1 | `1` |
+| `EXPLORATORY_WORKFLOW_ACTIVATED` | `1` to run workflow 2 | `0` |
+| `DRY_RUN_ACTIVATED` | `1` to only list the articles workflow 2 would process, without any call | `0` |
+| `MAX_PAPERS` | Articles processed per run, most similar to the RQs first; `0` for all | `10` |
+| `SKIP_EXISTING` | `0` to redo the articles already done | `1` |
+| `BUCKET_FILTER` | Bucket to process | `candidat` |
+| `QUERY_FILTER`, `ARXIV_ID_FILTER` | Only these keywords or IDs, separated by `;` | all |
+| `LLM_PROVIDER` | `gemini` or `azure` | `gemini` |
+| `LLM_REQUESTS_PER_MINUTE`, `PAPER_CONCURRENCY` | LLM calls per minute, articles processed at the same time | `10`, `2` |
+
+To switch to Azure OpenAI, set `LLM_PROVIDER=azure` and the five `AZURE_OPENAI_*` variables. `AZURE_OPENAI_MODEL` is the name of the underlying model, `AZURE_OPENAI_DEPLOYMENT` the name you gave to the deployment.
+
+| File in `OUT_DIR/exploratory/` | Content |
+| ------------------------------ | ------- |
+| `results.json`                 | Statistics of the last run (`last_run`), then the extraction and audit of every article (`papers`), see [the example of one article](docs/exploratory_example.json) |
+| `logs/`                        | One log file per run |
+
+- **Summary**: the last step fills the `summary` column of `all.csv` with a short text built from the JSON, without any LLM: TL;DR, interest score, RQs, taxonomy, claims, failure modes and open gaps. Statements whose quote was not found are left out. Workflow 1 keeps this column. Close `all.csv` in Excel during a run: otherwise the column is only updated by the next one.
+- **Status**: `success`, `partial` (one step failed, the rest is usable) or `failed`. The last two are processed again by the next run.
+- **Resuming**: run the same command again. PDFs, parsed texts, LLM answers, API responses and the result of each article are cached in `CACHE_DIR`. `results.json` is written at the end of the run and keeps the articles of previous runs. An article is redone if the model, the prompts or the parser changed.
+- **Quotes**: each `verbatim` is searched in the PDF text. `exact_normalized` ignores case, white space, quotation marks, accents, ligatures and hyphenation. `partial_fallback` is a fuzzy match above `FUZZY_THRESHOLD`, refused if a number or a negation differs. `not_found` quotes are kept and must not be trusted.
+- **References**: a title returned by an API is accepted only if it is printed in the bibliography entry.
+
+After editing a prompt, change `PROMPT_VERSION`; after changing the parsing, change `PARSER_VERSION`.
+
 ## Project structure
 
 ```text
 .
-├── app.py                          # Entry point
+├── app.py                          # Entry point of both workflows
 ├── App/
 │   ├── Tools/arxiv_tools.py        # Search, scoring, extraction, export
-│   └── Workflows/arxiv_workflow.py # Workflow steps
+│   ├── Tools/                      # Workflow 2: corpus, PDF, quotes, references, LLM
+│   ├── Prompts/, Schemas/          # Workflow 2: prompts and Pydantic models
+│   └── Workflows/                  # arxiv_workflow.py, exploratory_workflow.py
 ├── Configuration/
 │   ├── config.py                   # RQs, seed keywords, configuration loading
 │   └── configuration-example.json  # Configuration template
+├── docs/                           # Example of a workflow 2 output
+├── tests/                          # Tests of workflow 2, offline
 ├── Notebooks/                      # Prototypes and experiments
 ├── .env-example                    # Environment variable template
 ├── requirements.txt                # Dependencies
@@ -171,7 +231,7 @@ Files are written to `OUT_DIR` (`./Data/Output` by default), or to its `dry_run`
 
 ## Development
 
-The code is formatted with `black` and `isort`:
+Run the tests with `python -m pytest`. The code is formatted with `black` and `isort`:
 
 ```bash
 pip install -r requirements-dev.txt

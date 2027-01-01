@@ -679,6 +679,8 @@ def save_records(
         "bucket",
         "openalex_id",
     ]
+    if any(r.get("summary") for r in records):  # written by the exploratory workflow
+        columns.append("summary")
     with open(f"{path_stem}.csv", "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
